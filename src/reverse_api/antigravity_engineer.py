@@ -8,6 +8,7 @@ import logging
 import os
 from typing import Any
 
+from .agent_mode import AgentMode
 from .base_engineer import BaseEngineer
 from .tui import ClaudeUI
 
@@ -203,3 +204,28 @@ class AntigravityEngineer(BaseEngineer):
         result = {"script_path": script_path, "usage": dict(self.usage_metadata)}
         self.message_store.save_result(result)
         return result
+
+
+class AntigravityAutoEngineer(AgentMode, AntigravityEngineer):
+    """Agent mode on the Google Antigravity SDK.
+
+    Inherits ``_browser_ready()``, ``_run_prompts()``, and ``_browser_server()``
+    from ``AgentMode`` (first in the MRO), then attaches the browser MCP server
+    to ``LocalAgentConfig.mcp_servers`` via ``types.McpStdioServer``.
+    """
+
+    def _browser_mcp_servers(self) -> list[Any]:
+        server = self._browser_server()
+        if server is None:
+            # agent-browser runs from the shell CLI; no MCP server needed.
+            return []
+        from google.antigravity import types
+
+        command = server.command()
+        return [
+            types.McpStdioServer(
+                name=server.name,
+                command=command[0],
+                args=command[1:],
+            )
+        ]
