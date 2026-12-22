@@ -230,7 +230,7 @@ def generate_folder_name(prompt: str, sdk: str | None = None, show_progress: boo
 
     Args:
         prompt: The task prompt to generate a folder name for
-        sdk: The SDK to use ("opencode", "claude", "copilot", "cursor", "codex", or "hermes"). If None, checks config.
+        sdk: The SDK to use ("opencode", "claude", "copilot", "cursor", "codex", "hermes", or "antigravity"). If None, checks config.
         show_progress: A spinner while the model answers, for a caller that waits for it.
     """
     from rich.console import Console

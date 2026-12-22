@@ -79,7 +79,7 @@ def build_dry_run_payload(
         checks.append({
             "name": "sdk",
             "status": "error",
-            "message": f"unknown sdk {sdk!r}; expected 'claude', 'opencode', 'copilot', 'cursor', 'codex', or 'hermes'",
+            "message": f"unknown sdk {sdk!r}; expected 'claude', 'opencode', 'copilot', 'cursor', 'codex', 'hermes', or 'antigravity'",
         })
     elif not os.environ.get(sdk_env_var):
         checks.append({
