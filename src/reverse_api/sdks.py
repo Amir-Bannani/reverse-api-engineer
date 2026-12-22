@@ -71,6 +71,12 @@ def _antigravity(config: Settings, model: str | None, resume: Resume) -> dict[st
     return {"antigravity_model": model or None}
 
 
+def _antigravity_check(config: Settings) -> dict[str, Any]:
+    from .antigravity_engineer import antigravity_check
+
+    return antigravity_check()
+
+
 def _codex_check(config: Settings) -> dict[str, Any]:
     from .codex_engineer import codex_check
 
@@ -179,7 +185,7 @@ SDKS: dict[str, Sdk] = {
             "antigravity", "Google Antigravity SDK", "antigravity_engineer:AntigravityEngineer",
             "antigravity_engineer:AntigravityAutoEngineer", "antigravity_model", "",
             lambda config, chosen, resumed: chosen or resumed or config.get("antigravity_model") or "",
-            _antigravity, key_env="GEMINI_API_KEY",
+            _antigravity, key_env="GEMINI_API_KEY", check=_antigravity_check,
         ),
     )
 }
