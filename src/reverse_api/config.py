@@ -57,6 +57,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "hermes_model": None,  # None keeps whatever model the user's own Hermes config selects
     "hermes_provider": None,  # None keeps the provider the user's own Hermes config selects
     "hermes_max_turns": None,  # None keeps the cap from the user's own Hermes config
+    "antigravity_model": None,  # None keeps the Antigravity SDK's default model
     "opencode_model": DEFAULT_OPENCODE_MODEL,
     "opencode_provider": DEFAULT_OPENCODE_PROVIDER,
     "opencode_auto_start": True,
@@ -67,7 +68,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "output_dir": None,  # None means use ~/.reverse-api/runs
     "output_language": "python",  # "python", "javascript", "typescript", "go", "java", "csharp", "php", "ruby", "c", or "powershell"
     "real_time_sync": True,  # Enable real-time file sync during engineering
-    "sdk": "claude",  # "claude", "opencode", "copilot", "cursor", "codex", or "hermes"
+    "sdk": "claude",  # "claude", "opencode", "copilot", "cursor", "codex", "hermes", or "antigravity"
 }
 
 

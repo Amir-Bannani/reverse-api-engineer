@@ -66,6 +66,11 @@ def _hermes(config: Settings, model: str | None, resume: Resume) -> dict[str, An
     }
 
 
+def _antigravity(config: Settings, model: str | None, resume: Resume) -> dict[str, Any]:
+    # No model: the Antigravity SDK runs its default.
+    return {"antigravity_model": model or None}
+
+
 def _codex_check(config: Settings) -> dict[str, Any]:
     from .codex_engineer import codex_check
 
@@ -169,6 +174,12 @@ SDKS: dict[str, Sdk] = {
             "hermes_model", HERMES_DEFAULT_MODEL,
             lambda config, chosen, resumed: resumed or config.get("hermes_model") or HERMES_DEFAULT_MODEL,
             _hermes, check=_hermes_check,
+        ),
+        Sdk(
+            "antigravity", "Google Antigravity SDK", "antigravity_engineer:AntigravityEngineer",
+            "antigravity_engineer:AntigravityAutoEngineer", "antigravity_model", "",
+            lambda config, chosen, resumed: chosen or resumed or config.get("antigravity_model") or "",
+            _antigravity, key_env="GEMINI_API_KEY",
         ),
     )
 }
