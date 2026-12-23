@@ -275,6 +275,7 @@ async def test_engineer_records_and_resumes_session(tmp_path: Path, monkeypatch:
     assert recorded == ["conv_123"]
     assert "conversation_id" not in captured["config"].kwargs
     assert captured["config"].kwargs["save_dir"].endswith("antigravity")
+    assert captured["config"].kwargs["workspaces"] == [str(eng.scripts_dir)]
     assert captured["config"].kwargs["compaction_config"].kwargs["token_threshold"] == 60_000
     assert captured["config"].kwargs["retry_config"].kwargs["api_retry"].kwargs["max_retries"] == 5
 

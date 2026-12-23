@@ -86,6 +86,7 @@ class AntigravityEngineer(BaseEngineer):
         kwargs: dict[str, Any] = {
             "system_instructions": system_prompt,
             "capabilities": CapabilitiesConfig(),
+            "workspaces": [str(self.scripts_dir)],
             "save_dir": str(save_dir),
             "compaction_config": types.CompactionConfig(token_threshold=60_000),
             "retry_config": types.RetryConfig(
