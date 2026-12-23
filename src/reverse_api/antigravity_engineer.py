@@ -11,6 +11,7 @@ from typing import Any
 from .agent_mode import AgentMode
 from .base_engineer import BaseEngineer
 from .tui import ClaudeUI
+from .utils import get_app_dir
 
 INSTALL_HELP = (
     "Antigravity SDK not installed. From source: uv sync --extra antigravity. "
@@ -77,11 +78,23 @@ class AntigravityEngineer(BaseEngineer):
 
     def _build_config(self, system_prompt: str) -> Any:
         """Construct a `LocalAgentConfig` with write/shell capabilities enabled."""
-        from google.antigravity import CapabilitiesConfig, LocalAgentConfig
+        from google.antigravity import CapabilitiesConfig, LocalAgentConfig, types
+
+        save_dir = get_app_dir() / "antigravity"
+        save_dir.mkdir(parents=True, exist_ok=True)
 
         kwargs: dict[str, Any] = {
             "system_instructions": system_prompt,
             "capabilities": CapabilitiesConfig(),
+            "save_dir": str(save_dir),
+            "compaction_config": types.CompactionConfig(token_threshold=60_000),
+            "retry_config": types.RetryConfig(
+                api_retry=types.ModelAPIRetryConfig(
+                    max_retries=5,
+                    initial_sleep_duration_ms=10_000,
+                    exponential_multiplier=2.0,
+                )
+            ),
         }
         if self.antigravity_model:
             kwargs["model"] = self.antigravity_model
@@ -89,6 +102,10 @@ class AntigravityEngineer(BaseEngineer):
         mcp_servers = self._browser_mcp_servers()
         if mcp_servers:
             kwargs["mcp_servers"] = mcp_servers
+
+        if self.resume_session:
+            kwargs["conversation_id"] = self.resume_session
+            kwargs["session_continuation_mode"] = types.SessionContinuationMode.RESUME
 
         return LocalAgentConfig(**kwargs)
 
@@ -116,6 +133,7 @@ class AntigravityEngineer(BaseEngineer):
         try:
             config = self._build_config(system_prompt)
             async with Agent(config) as agent:
+                self._record_session(getattr(agent, "conversation_id", None))
                 message = await self._opening_message(brief)
                 if not message:
                     return {}
@@ -140,6 +158,7 @@ class AntigravityEngineer(BaseEngineer):
     async def _turn(self, agent: Any, message: str) -> dict[str, Any] | None:
         """Send one prompt and stream tokens, thoughts, and tool calls into RAE's UI."""
         response = await agent.chat(message)
+        self._record_session(getattr(agent, "conversation_id", None))
 
         async def _stream_tokens() -> list[str]:
             chunks: list[str] = []
@@ -166,11 +185,14 @@ class AntigravityEngineer(BaseEngineer):
             async for call in calls:
                 self._on_tool_call(call)
 
-        results = await asyncio.gather(
-            _stream_tokens(),
-            _stream_thoughts(),
-            _stream_tool_calls(),
-        )
+        try:
+            results = await asyncio.gather(
+                _stream_tokens(),
+                _stream_thoughts(),
+                _stream_tool_calls(),
+            )
+        finally:
+            self._record_session(getattr(agent, "conversation_id", None))
         full_text = "".join(results[0]).strip()
         if full_text:
             self.message_store.save_thinking(full_text)

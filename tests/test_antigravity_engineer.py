@@ -80,9 +80,15 @@ def _install_fake_antigravity(monkeypatch: pytest.MonkeyPatch, response: _FakeRe
             self.command = command
             self.args = args
 
+    class FakeSessionContinuationMode:
+        RESUME = "resume"
+        CREATE_OR_RESUME = "create_or_resume"
+        CREATE_ONLY = "create_only"
+
     class FakeAgent:
         def __init__(self, config: Any) -> None:
             self.config = config
+            self.conversation_id = config.kwargs.get("conversation_id") or "conv_123"
             captured["agent"] = self
 
         async def __aenter__(self) -> FakeAgent:
@@ -95,7 +101,23 @@ def _install_fake_antigravity(monkeypatch: pytest.MonkeyPatch, response: _FakeRe
             captured["message"] = message
             return response or _FakeResponse([], [], [])
 
+    class FakeCompactionConfig:
+        def __init__(self, **kwargs: Any) -> None:
+            self.kwargs = kwargs
+
+    class FakeModelAPIRetryConfig:
+        def __init__(self, **kwargs: Any) -> None:
+            self.kwargs = kwargs
+
+    class FakeRetryConfig:
+        def __init__(self, **kwargs: Any) -> None:
+            self.kwargs = kwargs
+
     ag_types_mod.McpStdioServer = FakeMcpStdioServer  # type: ignore[attr-defined]
+    ag_types_mod.SessionContinuationMode = FakeSessionContinuationMode  # type: ignore[attr-defined]
+    ag_types_mod.CompactionConfig = FakeCompactionConfig  # type: ignore[attr-defined]
+    ag_types_mod.ModelAPIRetryConfig = FakeModelAPIRetryConfig  # type: ignore[attr-defined]
+    ag_types_mod.RetryConfig = FakeRetryConfig  # type: ignore[attr-defined]
     ag_mod.Agent = FakeAgent  # type: ignore[attr-defined]
     ag_mod.LocalAgentConfig = FakeLocalAgentConfig  # type: ignore[attr-defined]
     ag_mod.CapabilitiesConfig = FakeCapabilitiesConfig  # type: ignore[attr-defined]
@@ -225,3 +247,52 @@ def test_auto_engineer_browser_mcp_servers(tmp_path: Path, monkeypatch: pytest.M
     assert len(servers) == 1
     assert servers[0].name == "playwright"
     assert servers[0].command == "node"
+
+
+@pytest.mark.asyncio
+async def test_engineer_records_and_resumes_session(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    har = tmp_path / "recording.har"
+    har.write_text('{"log":{"entries":[]}}', encoding="utf-8")
+
+    captured = _install_fake_antigravity(monkeypatch)
+    monkeypatch.setattr("reverse_api.antigravity_engineer.antigravity_installed", lambda: True)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    # Fresh run records conversation_id
+    recorded: list[str] = []
+    eng = AntigravityEngineer(
+        run_id="run-new",
+        har_path=har,
+        prompt="reverse api",
+        output_dir=str(tmp_path),
+        enable_sync=False,
+        interactive=False,
+    )
+    eng.on_session = recorded.append
+    eng.ui = MagicMock()
+    eng.message_store = MagicMock()
+    assert await eng.analyze_and_generate() is not None
+    assert recorded == ["conv_123"]
+    assert "conversation_id" not in captured["config"].kwargs
+    assert captured["config"].kwargs["save_dir"].endswith("antigravity")
+    assert captured["config"].kwargs["compaction_config"].kwargs["token_threshold"] == 60_000
+    assert captured["config"].kwargs["retry_config"].kwargs["api_retry"].kwargs["max_retries"] == 5
+
+    # Resumed run passes conversation_id + SessionContinuationMode.RESUME
+    resumed_recorded: list[str] = []
+    resumed = AntigravityEngineer(
+        run_id="run-resumed",
+        har_path=har,
+        prompt="continue",
+        output_dir=str(tmp_path),
+        enable_sync=False,
+        interactive=False,
+    )
+    resumed.resume_session = "conv_123"
+    resumed.on_session = resumed_recorded.append
+    resumed.ui = MagicMock()
+    resumed.message_store = MagicMock()
+    assert await resumed.analyze_and_generate() is not None
+    assert captured["config"].kwargs["conversation_id"] == "conv_123"
+    assert captured["config"].kwargs["session_continuation_mode"] == "resume"
+    assert resumed_recorded == []
